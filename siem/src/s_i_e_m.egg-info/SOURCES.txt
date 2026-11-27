@@ -1,0 +1,9 @@
+README.md
+pyproject.toml
+src/s_i_e_m.egg-info/PKG-INFO
+src/s_i_e_m.egg-info/SOURCES.txt
+src/s_i_e_m.egg-info/dependency_links.txt
+src/s_i_e_m.egg-info/top_level.txt
+src/siem/__init__.py
+src/siem/parser.py
+tests/test_parser.py
