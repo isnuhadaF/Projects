@@ -209,3 +209,86 @@
   can leave an operator thinking something is being watched when it isn't.
   A non-zero exit code lets schedulers and scripts catch the failure.
 - Alternatives rejected: Letting FileNotFoundError escape (noisy, unclear)
+
+## Decision 025: Read-only Flask dashboard, escaped by the template engine
+- Date: November 27th, 2026
+- Choice: create_app(db_path, alerts_path) renders events and alerts with
+  Jinja templates; no |safe on log data; read-only; served on 127.0.0.1 only
+- Why: Log text is attacker-written, so it must be escaped on output (XSS).
+  Binding to localhost keeps the dashboard off the network.
+- Alternatives rejected: Building HTML by joining strings (XSS), Tkinter
+  (dated, little carry-over)
+
+## Decision 026: Keep hostile text, escape it on display
+- Date: November 27th, 2026
+- Choice: The parser accepts unusual usernames (such as HTML) and the
+  dashboard escapes them on output
+- Why: Attack strings are evidence. Rejecting them would hide what an
+  attacker tried. Escaping at the point of display is the correct defence.
+- Alternatives rejected: Rejecting usernames with < or > (loses evidence)
+
+## Decision 027: README defines its terms and defaults
+- Date: November 27th, 2026
+- Choice: A Definitions table and a Presets table in the README
+- Why: Words like "rule" and "event" mean nothing to a new reader. Defaults
+  must be stated so results can be reproduced.
+- Maintenance: When a default changes in code, update the Presets table too.
+
+## Decision 028: Dashboard sends a strict Content-Security-Policy
+- Date: November 27th, 2026
+- Choice: Every response carries a CSP that allows only our own stylesheet,
+  no scripts, no framing; plus X-Content-Type-Options: nosniff
+- Why: Defense in depth behind output escaping. If escaping fails in one
+  place, the browser still refuses to run injected script.
+- Alternatives rejected: Relying on escaping alone (one bug away from XSS)
+
+## Decision 029: Dashboard login, single account, hashed password
+- Date: November 27th, 2026
+- Choice: One account; username, password hash and secret key come from
+  environment variables; every page requires login; the same message is
+  shown for a wrong user or wrong password
+- Why: Closes the no-login gap in Decision 028. Hashes mean a leaked
+  config doesn't leak the password.
+- Known limits (to do): no login rate limiting yet, no CSRF token yet,
+  HTTP only, so use on localhost only
+- Alternatives rejected: Hard-coded password (ends up on GitHub), an
+  account named admin or root (first names attackers guess)
+
+## Decision 030: Credentials come from the environment; startup fails without them
+- Date: November 27th, 2026
+- Choice: load_credentials() reads SIEM_USER, SIEM_PASSWORD_HASH and
+  SIEM_SECRET_KEY; main refuses to start (exit code 1) if any is missing;
+  error names the variables, never their values
+- Why: Secrets must never be in the code or on GitHub. Failing at startup
+  is safer than running open.
+- Alternatives rejected: Config file in the project (easy to commit by
+  accident), default password (a known password is no password)
+
+## Decision 031: Start from a clean process when changing credentials
+- Date: November 27th, 2026
+- Choice: Credentials are read once at startup; after changing them, stop
+  the old dashboard and start a new one in the same terminal window
+- Why: A leftover process kept answering on the same port with old values,
+  and the new settings appeared to do nothing.
+- Revisit when: a make-hash helper asks for the password twice
+
+## Decision 032: Login attempts are limited per client address
+- Date: November 27th, 2026
+- Choice: 5 failures in 300 seconds blocks that address (HTTP 429); blocked
+  requests skip the password check; success clears the count; counts are
+  in memory with an injectable clock
+- Why: The SIEM's own login must resist the attack it detects. Per-address
+  (not per-account) so an attacker can't lock the analyst out.
+- Known limits: counts reset when the dashboard restarts; on localhost every
+  visitor shares 127.0.0.1; behind a proxy the address needs care
+- Alternatives rejected: Locking the account (lets anyone deny the analyst
+  access), a fixed delay (still allows unlimited guesses)
+
+## Decision 033: Limiter wired into /login, block checked before password
+- Date: November 28th, 2026
+- Choice: create_app takes an optional limiter (default 5 failures / 300 s);
+  the block check runs before any password check; success resets the count
+- Why: A blocked address must not get free guesses, and even the right
+  password must be refused while blocked.
+- Known limits: one attacker with many addresses is not stopped; counts
+  reset on restart; on localhost every visitor shares 127.0.0.1

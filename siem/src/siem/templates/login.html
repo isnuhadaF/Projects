@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>S.I.E.M - Sign in</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <h1>S.I.E.M</h1>
+  <form method="post" action="{{ url_for('login') }}">
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <p><label>Username<br><input name="username" autocomplete="username" required></label></p>
+    <p><label>Password<br><input name="password" type="password" autocomplete="current-password" required></label></p>
+    <button type="submit">Sign in</button>
+  </form>
+</body>
+</html>
