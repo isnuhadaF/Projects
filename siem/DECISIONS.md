@@ -292,3 +292,14 @@
   password must be refused while blocked.
 - Known limits: one attacker with many addresses is not stopped; counts
   reset on restart; on localhost every visitor shares 127.0.0.1
+
+## Decision 034: CSRF token on every POST; logout added
+- Date: November 28th, 2026
+- Choice: A random token is kept in the session, written as a hidden field
+  in every form, and checked on every POST with a constant-time compare.
+  A failed check returns 400 and never reaches the password check or the
+  limiter. POST /logout ends the session.
+- Why: SameSite=Lax is one layer; the token is a second. There was no way
+  to sign out. Any future POST route gets the same protection.
+- Alternatives rejected: Relying on SameSite alone, a GET /logout link
+  (a GET that changes state can be triggered by any page)

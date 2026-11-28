@@ -34,9 +34,11 @@ Tests: 41 passing
 | Stage | One step of the pipeline: Parse, Collect, Store, Detect, Alert |
 | JSON Lines | A file format with one JSON object per line. Alerts are written this way |
 | Dashboard | A read-only web page, on your own computer only, that shows events and alerts |
-|Rate limit| a cap on repeated attempts, used here to slow password guessing on the dashboard login|
-## Presets (defaults)
+| Rate limit | a cap on repeated attempts, used here to slow password guessing on the dashboard login|
+| CSRF token | A secret value in every form that proves the request came from our own page |
 
+
+## Presets (defaults)
 | Setting                                                                                        | Default                                        | Where to change it                |
 |------------------------------------------------------------------------------------------------|------------------------------------------------|-----------------------------------|
 | Threshold                                                                                      | 5 failures                                     | `--threshold`                     |

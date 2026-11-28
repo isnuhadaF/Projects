@@ -1,7 +1,10 @@
 import tempfile
 import unittest
+import re
 from datetime import datetime
 from pathlib import Path
+
+from flask.testing import FlaskClient
 from werkzeug.security import generate_password_hash
 from siem.store import EventStore
 from siem.web import create_app, load_credentials
@@ -19,9 +22,23 @@ def make_app(base: Path, limiter: LoginLimiter | None = None):
         limiter=limiter,
     )
 
+def get_token(client) -> str:
+    page = client.get('/login').get_data(as_text=True)
+    return re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+
+
+def sign_in(client, username = "analyst", password = "correct horse"):
+    return client.post(
+        "/login", data = {
+            "username": username,
+            "password": password,
+            "csrf_token": get_token(client),
+        }
+    )
+
 def logged_in_client(base: Path):
     client = make_app(base).test_client()
-    client.post("/login", data={"username": "analyst", "password": "correct horse"})
+    sign_in(client)
     return client
 
 class TestWeb(unittest.TestCase):
@@ -72,7 +89,7 @@ class TestWeb(unittest.TestCase):
     def test_wrong_password_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             client = make_app(Path(folder)).test_client()
-            login = client.post("/login", data={"username": "analyst", "password": "wrong"})
+            login = sign_in(client, password="wrong")
             after = client.get("/")
         self.assertEqual(login.status_code, 401)
         self.assertEqual(after.status_code, 302)
@@ -80,10 +97,33 @@ class TestWeb(unittest.TestCase):
     def test_correct_password_logs_in(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             client = make_app(Path(folder)).test_client()
-            login = client.post("/login", data={"username": "analyst", "password": "correct horse"})
+            login = sign_in(client)
             after = client.get("/")
         self.assertEqual(login.status_code, 302)
         self.assertEqual(after.status_code, 200)
+
+    def test_login_is_blocked_after_too_many_failures(self) -> None:
+        limiter = LoginLimiter(max_failures=3, window_seconds=60)
+        with tempfile.TemporaryDirectory() as folder:
+            client = make_app(Path(folder), limiter).test_client()
+            for _ in range(3):
+                sign_in(client, password="wrong")
+            blocked = sign_in(client)
+            print(blocked.get_data(as_text=True))
+            after = client.get("/")
+        self.assertEqual(blocked.status_code, 429)
+        self.assertEqual(after.status_code, 302)
+
+    def test_successful_login_clears_the_count(self) -> None:
+        limiter = LoginLimiter(max_failures=3, window_seconds=60)
+        with tempfile.TemporaryDirectory() as folder:
+            client = make_app(Path(folder), limiter).test_client()
+            for _ in range(2):
+                sign_in(client, password="wrong")
+            sign_in(client)
+            for _ in range(2):
+                response = sign_in(client, password="wrong")
+        self.assertEqual(response.status_code, 401)
 
     def test_missing_credentials_are_refused(self) -> None:
         with self.assertRaises(ValueError):
@@ -99,16 +139,13 @@ class TestWeb(unittest.TestCase):
             load_credentials(env), ("analyst", "some-hash", "some-key")
         )
 
-
     def test_login_is_blocked_after_too_many_failures(self) -> None:
         limiter = LoginLimiter(max_failures=3, window_seconds=60)
         with tempfile.TemporaryDirectory() as folder:
             client = make_app(Path(folder), limiter).test_client()
             for _ in range(3):
-                client.post("/login", data={"username": "analyst", "password": "wrong"})
-            blocked = client.post(
-                "/login", data={"username": "analyst", "password": "correct horse"}
-            )
+                sign_in(client, password="wrong")
+            blocked = sign_in(client)
             after = client.get("/")
         self.assertEqual(blocked.status_code, 429)
         self.assertEqual(after.status_code, 302)
@@ -118,10 +155,33 @@ class TestWeb(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             client = make_app(Path(folder), limiter).test_client()
             for _ in range(2):
-                client.post("/login", data={"username": "analyst", "password": "wrong"})
-            client.post("/login", data={"username": "analyst", "password": "correct horse"})
+                sign_in(client, password="wrong")
+            sign_in(client)
             for _ in range(2):
-                response = client.post(
-                    "/login", data={"username": "analyst", "password": "wrong"}
-                )
+                response = sign_in(client, password="wrong")
         self.assertEqual(response.status_code, 401)
+
+
+    def test_login_without_csrf_token_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            client = make_app(Path(folder)).test_client()
+            response = client.post(
+                "/login", data={"username": "analyst", "password": "correct horse"}
+            )
+            after = client.get("/")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(after.status_code, 302)
+
+    def test_logout_needs_token_and_ends_session(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            client = logged_in_client(Path(folder))
+            refused = client.post("/logout")
+            still_in = client.get("/")
+            done = client.post("/logout", data={"csrf_token": get_token(client)})
+            after = client.get("/")
+        self.assertEqual(refused.status_code, 400)
+        self.assertEqual(still_in.status_code, 200)
+        self.assertEqual(done.status_code, 302)
+        self.assertEqual(after.status_code, 302)
+
+

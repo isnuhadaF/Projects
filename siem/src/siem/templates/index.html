@@ -7,7 +7,10 @@
 </head>
 <body>
   <h1>S.I.E.M</h1>
-
+    <form method="post" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Sign out</button>
+  </form>
   <h2>Alerts ({{ alerts|length }})</h2>
   <table>
     <tr><th>Rule</th><th>Source IP</th><th>Count</th><th>First seen</th><th>Last seen</th></tr>

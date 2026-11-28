@@ -3,6 +3,7 @@ import hmac
 import json
 import os
 import sys
+import secrets
 from pathlib import Path
 from flask import Flask, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
@@ -42,9 +43,25 @@ def load_credentials(env=None) -> tuple[str, str, str]:
         raise ValueError("missing environment variables: " + ", ".join(missing))
     return env["SIEM_USER"], env["SIEM_PASSWORD_HASH"], env["SIEM_SECRET_KEY"]
 
+def _csrf_token() -> str:
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_hex(32)
+        session["csrf_token"] = token
+    return token
+
+
+def _csrf_ok() -> bool:
+    sent = request.form.get("csrf_token", "")
+    expected = session.get("csrf_token", "")
+    return bool(expected) and hmac.compare_digest(sent.encode(), expected.encode())
+
+
 def create_app(db_path: Path, alerts_path: Path, admin_user: str, admin_hash: str, secret_key: str, limiter: LoginLimiter | None = None) -> Flask:
 
     app = Flask(__name__)
+    app.jinja_env.globals["csrf_token"] = _csrf_token
+
     if limiter is None:
         limiter = LoginLimiter(max_failures=5, window_seconds=300)
     app.config.update(
@@ -70,8 +87,13 @@ def create_app(db_path: Path, alerts_path: Path, admin_user: str, admin_hash: st
     def login():
         if request.method == "GET":
             return render_template("login.html", error=None)
-
         address = request.remote_addr or "unknown"
+
+        if not _csrf_ok():
+            return render_template(
+                "login.html", error="Session expired. Reload the page and try again."
+            ), 400
+
         if limiter.is_blocked(address):
             return render_template(
                 "login.html", error="Too many attempts. Try again later."
@@ -90,6 +112,13 @@ def create_app(db_path: Path, alerts_path: Path, admin_user: str, admin_hash: st
 
         limiter.record_failure(address)
         return render_template("login.html", error="Invalid username or password"), 401
+
+    @app.post("/logout")
+    def logout():
+        if not _csrf_ok():
+            return "Bad request", 400
+        session.clear()
+        return redirect(url_for("login"))
 
     @app.get('/')
     def index():
