@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin Console</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="admin">
+
+<!-- LIVE BAR: always visible. Counts and next deadline show only after sign-in. -->
+<header class="bar" id="bar">
+  <div class="wrap bar-in">
+    <div class="brand">
+      <span class="pulse" aria-hidden="true"></span>
+      <span class="live">Live</span>
+      <span class="name">Bootcamp Task Tracker</span>
+    </div>
+    <div class="bar-stats" id="barStats" aria-label="Task counts for this cohort" hidden>
+      <span class="chip"><b id="stOver">0</b> overdue</span>
+      <span class="chip"><b id="stSoon">0</b> due in 2 days</span>
+      <span class="chip"><b id="stAll">0</b> tasks</span>
+    </div>
+    <p class="bar-next" id="barNext" hidden>Next due: nothing scheduled</p>
+    <div class="bar-right">
+      <time class="clock" id="clock"><span class="cd" id="clockD"></span><span id="clockT"></span></time>
+      <span class="who" id="whoChip" hidden></span>
+      <button type="button" class="btn bar-btn" id="signOut" hidden>Sign out</button>
+      <span class="sw-label" aria-hidden="true">Dark mode</span>
+      <button type="button" class="switch" id="themeSwitch" role="switch" aria-checked="false" aria-label="Dark mode">
+        <span class="track">
+          <span class="knob">
+            <svg class="sun" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+            <svg class="moon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          </span>
+        </span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div id="page-admin">
+<main class="wrap landing solo" id="landing">
+  <section class="signin" aria-labelledby="siH">
+    <div id="signinBox">
+      <h1 id="siH">Admin sign in</h1>
+      <p class="sub">First time here? Use <b>admin</b> and <b>admin</b>. You will be asked to choose a new password straight away. The default stops working after that.</p>
+      <form id="loginForm" novalidate>
+        <div class="f">
+          <label for="fAid">Admin username</label>
+          <input id="fAid" name="aid" autocomplete="username" autocapitalize="off" spellcheck="false">
+        </div>
+      <div class="f">
+        <label for="fPw">Password</label>
+        <div class="pw">
+          <input id="fPw" name="pw" type="password" autocomplete="current-password">
+          <button type="button" class="btn sm ghost" id="pwToggle" aria-pressed="false">Show</button>
+        </div>
+      </div>
+        <p class="err" id="loginErr" role="alert" hidden></p>
+        <button type="submit" class="btn big" id="loginBtn" disabled>Sign in</button>
+      </form>
+      <p class="hint" id="modeNote"></p>
+    </div>
+    <div id="pwSetBox" hidden>
+      <h1>Choose a new password</h1>
+      <p class="sub">The default login is only for the first sign-in. Pick a password of 12 characters or more. Do not reuse one from elsewhere.</p>
+      <form id="pwSetForm" novalidate>
+        <div class="f"><label for="pwNew1">New password</label><input id="pwNew1" type="password" autocomplete="new-password"></div>
+        <div class="f"><label for="pwNew2">Repeat new password</label><input id="pwNew2" type="password" autocomplete="new-password"></div>
+        <p class="err" id="pwSetErr" role="alert" hidden></p>
+        <button type="submit" class="btn big" id="pwSetBtn">Save and continue</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<main class="wrap shell admin" id="shell" hidden>
+  <section class="board" aria-labelledby="admH">
+    <div class="board-head">
+      <div>
+        <h1 id="admH">Admin console</h1>
+        <p class="sub" id="overview"></p>
+      </div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Admin sections">
+      <button type="button" role="tab" id="tabBtn-fac" aria-controls="tab-fac" aria-selected="true">Facilitators</button>
+      <button type="button" role="tab" id="tabBtn-coh" aria-controls="tab-coh" aria-selected="false" tabindex="-1">Cohorts</button>
+      <button type="button" role="tab" id="tabBtn-asg" aria-controls="tab-asg" aria-selected="false" tabindex="-1">Assignments</button>
+      <button type="button" role="tab" id="tabBtn-sec" aria-controls="tab-sec" aria-selected="false" tabindex="-1">Security</button>
+    </div>
+
+    <div role="tabpanel" id="tab-fac" aria-labelledby="tabBtn-fac">
+      <p class="sub">Add the facilitators who will run cohorts. A new facilitator sees no cohort until you assign one.</p>
+      <form id="facForm" novalidate>
+        <div class="f"><label for="facName">Full name</label><input id="facName" maxlength="60" autocomplete="off"></div>
+        <div class="f2">
+          <div class="f"><label for="facId">Facilitator ID</label><input id="facId" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <div class="f"><label for="facPw">Temporary password</label><input id="facPw" type="text" autocomplete="off" placeholder="8 characters or more"></div>
+        </div>
+        <p class="err" id="facErr" role="alert" hidden></p>
+        <div class="row"><button type="submit" class="btn" id="facBtn">Add facilitator</button></div>
+      </form>
+      <h3 class="form-h list-h">Facilitators</h3>
+      <ul class="cl-list" id="facList"></ul>
+    </div>
+
+    <div role="tabpanel" id="tab-coh" aria-labelledby="tabBtn-coh" hidden>
+      <p class="sub">Create a cohort when a new group starts. Its tasks and repo links stay separate from older cohorts.</p>
+      <form id="cohForm" novalidate>
+        <div class="f"><label for="cohName">Cohort name</label><input id="cohName" maxlength="60" placeholder="e.g. Cohort 14 · Jan 2027" autocomplete="off"></div>
+        <p class="err" id="cohErr" role="alert" hidden></p>
+        <div class="row"><button type="submit" class="btn" id="cohBtn">Create cohort</button></div>
+      </form>
+      <h3 class="form-h list-h">Cohorts</h3>
+      <ul class="cl-list" id="cohList"></ul>
+    </div>
+
+    <div role="tabpanel" id="tab-asg" aria-labelledby="tabBtn-asg" hidden>
+      <p class="sub">Give a facilitator a cohort for a period. Outside that period the facilitator portal will not show the cohort.</p>
+      <form id="asgForm" novalidate>
+        <div class="f2">
+          <div class="f"><label for="asgFac">Facilitator</label><select id="asgFac"></select></div>
+          <div class="f"><label for="asgCoh">Cohort</label><select id="asgCoh"></select></div>
+        </div>
+        <div class="f2">
+          <div class="f"><label for="asgStart">Start date</label><input type="date" id="asgStart"></div>
+          <div class="f"><label for="asgEnd">End date <span class="opt">optional</span></label><input type="date" id="asgEnd"><p class="hint">Leave empty for no end date.</p></div>
+        </div>
+        <p class="err" id="asgErr" role="alert" hidden></p>
+        <div class="row"><button type="submit" class="btn" id="asgBtn">Assign</button></div>
+      </form>
+      <h3 class="form-h list-h">Assignments</h3>
+      <ul class="cl-list" id="asgList"></ul>
+    </div>
+
+    <div role="tabpanel" id="tab-sec" aria-labelledby="tabBtn-sec" hidden>
+      <h3 class="form-h">Facilitator portal address</h3>
+      <p class="sub">Share this with facilitators only. It is not linked from any page.</p>
+      <div class="share"><code id="addrText"></code><button type="button" class="btn sm ghost" id="copyAddr">Copy</button></div>
+      <form id="secForm" novalidate>
+        <h3 class="form-h">Change admin password</h3>
+        <div class="f"><label for="cpCur">Current password</label><input id="cpCur" type="password" autocomplete="current-password"></div>
+        <div class="f2">
+          <div class="f"><label for="cpNew">New password <span class="opt">12+ characters</span></label><input id="cpNew" type="password" autocomplete="new-password"></div>
+          <div class="f"><label for="cpNew2">Repeat new password</label><input id="cpNew2" type="password" autocomplete="new-password"></div>
+        </div>
+        <p class="err" id="secErr" role="alert" hidden></p>
+        <div class="row"><button type="submit" class="btn" id="secBtn">Change password</button></div>
+      </form>
+      <p class="hint">Signing out happens by itself after 15 minutes of no activity.</p>
+    </div>
+  </section>
+</main>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script src="common.js"></script>
+<script src="admin.js"></script>
+<script src="start.js"></script>
+</body>
+</html>
